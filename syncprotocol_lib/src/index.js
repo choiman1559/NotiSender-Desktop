@@ -54,14 +54,25 @@ function initialize(option, action) {
             })
 
             pushReceiveSocket.addEventListener('message', event => {
-                let data = Buffer.from(event.data).toString('utf-8')
-                if (!global.isListenerRegistered && data.startsWith(BackendConst.STATUS_PUSH_CONNECTED)) {
-                    global.isListenerRegistered = true
-                    console.log("Push receiver service started via:", global.globalOption.pairingKey)
-                } else if(global.isListenerRegistered) {
-                    if (global.globalOption.enabled) onMessageReceived(JSON.parse(data))
+                const data = Buffer.from(event.data).toString('utf-8');
+
+                if (data.startsWith(BackendConst.STATUS_PUSH_CONNECTED)) {
+                    if (!global.isListenerRegistered) {
+                        global.isListenerRegistered = true;
+                        console.log("Push receiver service started via:", global.globalOption.pairingKey);
+                    }
+                    return;
                 }
-            })
+
+                if (global.isListenerRegistered && global.globalOption.enabled) {
+                    try {
+                        const parsedData = JSON.parse(data);
+                        onMessageReceived(parsedData);
+                    } catch (err) {
+                        console.error("Received wrong json: ", data, err);
+                    }
+                }
+            });
 
             pushReceiveSocket.addEventListener('close', _ => {
                 global.isListenerRegistered = false
