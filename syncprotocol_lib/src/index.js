@@ -11,6 +11,7 @@ function setConnectionOption(option) {
     global.globalOption = option
 }
 
+global.listenerSocket = null
 global.isListenerReconnect = false
 global.isListenerRegistered = false
 global.lastPairingKey = ""
@@ -35,7 +36,9 @@ function initialize(option, action) {
     Listener.init()
 
     function initPushReceiver() {
+        if(isListenerRegistered || global.listenerSocket != null) return
         const auth = getAuth();
+
         auth.currentUser.getIdToken(true).then(function (idToken) {
             let uri = String.format(BackendConst.API_ROUTE_SCHEMA, BackendConst.API_DOMAIN_WS,
                 global.globalOption.printDebugLog ? BackendConst.API_DEBUG_ROUTE : BackendConst.API_PUBLIC_ROUTE, BackendConst.SERVICE_TYPE_PUSH_TRANSFER)
@@ -45,20 +48,21 @@ function initialize(option, action) {
             header['Authorization'] = 'Bearer ' + idToken
             header['Content-Type'] = BackendConst.contentType
 
-            let pushReceiveSocket = new WebSocket(uri, {
+            global.listenerSocket = new WebSocket(uri, {
                 headers: header
             })
 
-            pushReceiveSocket.addEventListener('open', _ => {
+            global.listenerSocket.addEventListener('open', _ => {
                 console.log("Push receiver service trying to open...")
             })
 
-            pushReceiveSocket.addEventListener('message', event => {
+            global.listenerSocket.addEventListener('message', event => {
                 const data = Buffer.from(event.data).toString('utf-8');
 
                 if (data.startsWith(BackendConst.STATUS_PUSH_CONNECTED)) {
                     if (!global.isListenerRegistered) {
                         global.isListenerRegistered = true;
+                        global.isListenerReconnect = false
                         console.log("Push receiver service started via:", global.globalOption.pairingKey);
                     }
                     return;
@@ -74,13 +78,13 @@ function initialize(option, action) {
                 }
             });
 
-            pushReceiveSocket.addEventListener('close', _ => {
+            global.listenerSocket.addEventListener('close', _ => {
                 global.isListenerRegistered = false
                 console.log("Push receiver service closed. trying reconnect...")
                 retryConnection()
             })
 
-            pushReceiveSocket.addEventListener('error', error => {
+            global.listenerSocket.addEventListener('error', error => {
                 global.isListenerRegistered = false
                 if (global.globalOption.printDebugLog) {
                     console.log('receiver error: ', error)
@@ -94,7 +98,10 @@ function initialize(option, action) {
 
     function retryConnection() {
         if(!global.isListenerRegistered && !global.isListenerReconnect) {
+            global.listenerSocket.removeAllListeners()
+            global.listenerSocket = null;
             global.isListenerReconnect = true
+
             setTimeout(async () => {
                 initPushReceiver()
                 global.isListenerRegistered = false
