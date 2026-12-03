@@ -9,7 +9,6 @@ const dialog = electron.dialog
 const path = require('path')
 const url = require('url')
 const Store = require('electron-store')
-const {initConfig} = require("syncprotocol/src/Store");
 const {download} = require("electron-dl")
 
 const firebaseConfig = require("./credential/firebase-config.json");
@@ -58,8 +57,6 @@ function createWindow() {
         mainWindow.title = "NotiSender"
         return true;
     })
-
-    initConfig(mainWindow)
 
     const appIcon = new Tray(electron.nativeImage.createFromPath(trayIconPath));
     const contextMenu = Menu.buildFromTemplate([

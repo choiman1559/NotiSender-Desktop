@@ -1,6 +1,5 @@
 const {encode} = require("./AESCrypto");
 const {encodeMac, generateTokenIdentifier} = require("./HmacCrypto");
-const {google} = require("googleapis");
 const ArrayList = require("arraylist-js");
 const {BackendProcess, BackendConst} = require("./BackendProcess");
 const {PacketBonding} = require("./PacketBonding");
@@ -125,48 +124,11 @@ function postRestApiWithTopic(head) {
         global.selfReceiveDataHash.add(getStringHash(head.message.data.encryptedData))
     }
 
-    getGoogleAccessToken().then((resolve, _) => {
-        if (resolve != null) {
-            const serverKey = "Bearer " + resolve
-            const FCM_API = "https://fcm.googleapis.com/v1/projects/notisender-41c1b/messages:send";
-            const contentType = "application/json; UTF-8";
-
-            const xhr = new XMLHttpRequest();
-            xhr.open("POST", FCM_API)
-
-            xhr.setRequestHeader("Authorization", serverKey)
-            xhr.setRequestHeader("Content-Type", contentType)
-
-            xhr.onreadystatechange = function () {
-                if (xhr.readyState === 4 && global.globalOption.printDebugLog) {
-                    console.log(xhr.status + " " + xhr.responseText)
-                }
-            };
-
-            xhr.send(JSON.stringify(head))
+    BackendProcess.sendPacket(BackendConst.SERVICE_TYPE_PUSH_TRANSFER, head, (result) => {
+        if(global.globalOption.printDebugLog) {
+            console.log(result)
         }
     })
-}
-
-function getGoogleAccessToken() {
-    return new Promise(function (resolve, reject) {
-        const key = global.globalOption.serverCredential
-        const jwtClient = new google.auth.JWT(
-            key.client_email,
-            null,
-            key.private_key,
-            ["https://www.googleapis.com/auth/firebase.messaging"],
-            null
-        );
-
-        jwtClient.authorize(function (err, tokens) {
-            if (err) {
-                reject(err);
-                return;
-            }
-            resolve(tokens.access_token);
-        });
-    });
 }
 
 function getStringHash(str) {
@@ -183,5 +145,4 @@ function getStringHash(str) {
 module.exports = {
     postRestApi,
     getStringHash,
-    getGoogleAccessToken
 }

@@ -1,28 +1,30 @@
-const {ipcRenderer} = require('electron')
-const {onMessageReceived} = require("./Process");
-const {getGoogleAccessToken} = require("./PostRequset");
-const Store = require('electron-store');
+const {onMessageReceived} = require("./Process")
+const Store = require('electron-store')
 const Listener = require('./Listener')
 const {getThisDeviceType} = require('./DeviceType')
-
-const {
-    START_NOTIFICATION_SERVICE,
-    NOTIFICATION_SERVICE_STARTED,
-    NOTIFICATION_SERVICE_RESTARTED,
-    NOTIFICATION_SERVICE_ERROR,
-    NOTIFICATION_RECEIVED,
-    TOKEN_UPDATED,
-} = require('@cuj1559/electron-push-receiver/src/constants')
+const {getAuth} = require("firebase/auth")
+const {BackendConst} = require("./BackendProcess")
+const crypto = window.require('crypto')
+const WebSocket = require('ws')
 
 function setConnectionOption(option) {
     global.globalOption = option
 }
 
-let isListenerRegistered = false
-let lastPairingKey = ""
+global.isListenerReconnect = false
+global.isListenerRegistered = false
+global.lastPairingKey = ""
+
+String.format = function () {
+    let s = arguments[0];
+    for (let i = 0; i < arguments.length - 1; i++) {
+        let reg = new RegExp("\\{" + i + "\\}", "gm");
+        s = s.replace(reg, arguments[i + 1]);
+    }
+    return s;
+}
 
 function initialize(option, action) {
-    console.log('Start initialize protocol')
     global.globalOption = option
     global.isFindingDeviceToPair = false;
     global.isListeningToPair = false;
@@ -32,94 +34,74 @@ function initialize(option, action) {
     global.thisDeviceType = getThisDeviceType()
     Listener.init()
 
-    function initFcmToken(projectId, token) {
-        global.deviceToken = token;
+    function initPushReceiver() {
+        const auth = getAuth();
+        auth.currentUser.getIdToken(true).then(function (idToken) {
+            let uri = String.format(BackendConst.API_ROUTE_SCHEMA, BackendConst.API_DOMAIN_WS,
+                global.globalOption.printDebugLog ? BackendConst.API_DEBUG_ROUTE : BackendConst.API_PUBLIC_ROUTE, BackendConst.SERVICE_TYPE_PUSH_TRANSFER)
 
-        getGoogleAccessToken().then((accessToken) => {
-            if (accessToken != null) {
+            let header = {}
+            header[BackendConst.KEY_UID] = getShaHash(global.globalOption.pairingKey)
+            header['Authorization'] = 'Bearer ' + idToken
+            header['Content-Type'] = BackendConst.contentType
+
+            let pushReceiveSocket = new WebSocket(uri, {
+                headers: header
+            })
+
+            pushReceiveSocket.addEventListener('open', _ => {
+                console.log("Push receiver service trying to open...")
+            })
+
+            pushReceiveSocket.addEventListener('message', event => {
+                let data = Buffer.from(event.data).toString('utf-8')
+                if (!global.isListenerRegistered && data.startsWith(BackendConst.STATUS_PUSH_CONNECTED)) {
+                    global.isListenerRegistered = true
+                    console.log("Push receiver service started via:", global.globalOption.pairingKey)
+                } else if(global.isListenerRegistered) {
+                    if (global.globalOption.enabled) onMessageReceived(JSON.parse(data))
+                }
+            })
+
+            pushReceiveSocket.addEventListener('close', _ => {
+                global.isListenerRegistered = false
+                console.log("Push receiver service closed. trying reconnect...")
+                retryConnection()
+            })
+
+            pushReceiveSocket.addEventListener('error', error => {
+                global.isListenerRegistered = false
                 if (global.globalOption.printDebugLog) {
-                    console.log('service successfully started\nOAuth: ', accessToken);
+                    console.log('receiver error: ', error)
                 }
 
-                const topic = encodeURIComponent(global.globalOption.pairingKey);
-                const registration = encodeURIComponent(token);
-                const project = encodeURIComponent(projectId);
-
-                fetch(
-                    'https://fcm.googleapis.com/v1/projects/' + project + '/registrations/' + registration + '/topicSubscriptions?topic_name=' + topic,
-                    {
-                        method: 'POST',
-                        headers: new Headers({
-                            'Authorization': 'Bearer ' + accessToken,
-                            'Content-Type': 'application/json'
-                        }),
-                        body: '{}'
-                    }
-                ).then(async (response) => {
-                    const responseBody = await response.text();
-                    if (response.status !== 409 && (response.status < 200 || response.status >= 300)) {
-                        throw new Error('Error subscribing to topic: ' + response.status + ' - ' + responseBody);
-                    }
-
-                    if (global.globalOption.printDebugLog) {
-                        console.log(
-                            response.status === 409
-                                ? 'Already subscribed to "' + global.globalOption.pairingKey + '"'
-                                : 'Subscribed to "' + global.globalOption.pairingKey + '"'
-                        );
-                    }
-                }).catch((error) => {
-                    if (global.globalOption.printDebugLog) {
-                        console.error(error);
-                    }
-                });
-            }
-        }).catch((error) => {
-            if (global.globalOption.printDebugLog) {
-                console.error(error);
-            }
-        });
+                console.log("Push receiver service closed with error. trying reconnect...")
+                retryConnection()
+            });
+        })
     }
 
-    if (global.globalOption.printDebugLog) console.log('starting service and registering a client')
-    let firebaseHttpCredential = global.globalOption.firebaseHttpCredential
-
-    if (!isListenerRegistered) {
-        ipcRenderer.on(NOTIFICATION_SERVICE_STARTED, (_, token) => {
-            initFcmToken(firebaseHttpCredential.projectID, token)
-        })
-
-        ipcRenderer.on(NOTIFICATION_SERVICE_RESTARTED, (_, token) => {
-            initFcmToken(firebaseHttpCredential.projectID, token)
-        })
-
-        ipcRenderer.on(NOTIFICATION_SERVICE_ERROR, (_, error) => {
-            if (global.globalOption.printDebugLog) {
-                console.log('notification error', error)
-                throw error
-            }
-        })
-
-        ipcRenderer.on(TOKEN_UPDATED, (_, token) => {
-            if (global.globalOption.printDebugLog) console.log('token updated', token)
-        })
-
-        ipcRenderer.on(NOTIFICATION_RECEIVED, (_, serverNotificationPayload) => {
-            if (global.globalOption.enabled) onMessageReceived(serverNotificationPayload.data)
-        })
-
-        ipcRenderer.send(START_NOTIFICATION_SERVICE,
-            firebaseHttpCredential.appID,
-            firebaseHttpCredential.projectID,
-            firebaseHttpCredential.apiKey,
-            firebaseHttpCredential.vapidKey
-        )
-
-        isListenerRegistered = true
-    } else if (global.globalOption.pairingKey !== lastPairingKey) {
-        initFcmToken(firebaseHttpCredential.projectID, global.deviceToken)
-        lastPairingKey = global.globalOption.pairingKey
+    function retryConnection() {
+        if(!global.isListenerRegistered && !global.isListenerReconnect) {
+            global.isListenerReconnect = true
+            setTimeout(async () => {
+                initPushReceiver()
+                global.isListenerRegistered = false
+            }, 3000)
+        }
     }
+
+    if (global.globalOption.printDebugLog) console.log('Starting service and registering a client')
+    if (!global.isListenerRegistered) {
+        initPushReceiver()
+    } else if (global.globalOption.pairingKey !== global.lastPairingKey) {
+        initPushReceiver()
+        global.lastPairingKey = global.globalOption.pairingKey
+    }
+}
+
+function getShaHash(input) {
+    return crypto.createHash('sha512').update(input).digest('hex');
 }
 
 // noinspection JSUnusedGlobalSymbols

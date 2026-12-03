@@ -5,12 +5,14 @@ class BackendConst {
     static SERVICE_TYPE_PACKET_PROXY = "type_packet_proxy"
     static SERVICE_TYPE_PACKET_BONDING = "type_packet_bonding"
     static SERVICE_TYPE_LIVE_NOTIFICATION = "type_live_notification"
+    static SERVICE_TYPE_PUSH_TRANSFER = "type_push";
 
     static REQUEST_POST_SHORT_TERM_DATA = "request_post_short_term_data"
     static REQUEST_GET_SHORT_TERM_DATA = "request_get_short_term_data"
 
     static STATUS_ERROR = "error"
     static STATUS_OK = "ok"
+    static STATUS_PUSH_CONNECTED = "$push_connected:"
 
     static KEY_DEVICE_ID = "device_id"
     static KEY_DEVICE_NAME = "device_name"
@@ -27,6 +29,7 @@ class BackendConst {
     static contentType = "application/json"
     static API_ROUTE_SCHEMA = "{0}/{1}/v1/service={2}"
     static API_DOMAIN = "https://cuj1559.ddns.net"
+    static API_DOMAIN_WS = "wss://cuj1559.ddns.net"
     static API_PUBLIC_ROUTE = "api"
     static API_DEBUG_ROUTE = "api_test"
 }
@@ -99,15 +102,6 @@ class BackendProcess {
         data[BackendConst.KEY_UID] = global.globalOption.pairingKey;
         data[BackendConst.KEY_DEVICE_NAME] = global.globalOption.deviceName
         data[BackendConst.KEY_DEVICE_ID] = global.globalOption.identifierValue
-
-        String.format = function () {
-            let s = arguments[0];
-            for (let i = 0; i < arguments.length - 1; i++) {
-                let reg = new RegExp("\\{" + i + "\\}", "gm");
-                s = s.replace(reg, arguments[i + 1]);
-            }
-            return s;
-        }
 
         let uri = String.format(BackendConst.API_ROUTE_SCHEMA, BackendConst.API_DOMAIN,
             global.globalOption.printDebugLog ? BackendConst.API_DEBUG_ROUTE : BackendConst.API_PUBLIC_ROUTE, type)

@@ -6,7 +6,7 @@
   "license": "LGPL-2.1",
   "type": "commonjs",
   "dependencies": {
-    "@cuj1559/electron-push-receiver": "^3.1.8",
+    "ws": "^8.23.1",
     "arraylist-js": "^1.1.0",
     "electron": "^44.4.5",
     "electron-store": "^8.1.0",
