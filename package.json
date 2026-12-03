@@ -32,7 +32,8 @@
     "node-machine-id": "^1.1.12",
     "node-notifier": "^10.0.1",
     "open": "^8.4.0",
-    "syncprotocol": "file:syncprotocol_lib"
+    "syncprotocol": "file:syncprotocol_lib",
+    "ws": "^8.23.1"
   },
   "build": {
     "productName": "NotiSender",
