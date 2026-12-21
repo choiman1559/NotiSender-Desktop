@@ -6,6 +6,7 @@ const Menu = electron.Menu
 const ipcMain = electron.ipcMain
 const dialog = electron.dialog
 const clipboard = electron.clipboard;
+const powerMonitor = electron.powerMonitor;
 
 const path = require('path')
 const url = require('url')
@@ -137,6 +138,10 @@ if (!gotTheLock) {
 
     app.on('ready', () => {
         createWindow()
+
+        powerMonitor.on('resume', () => {
+            mainWindow.webContents.send("system_demand_resume")
+        });
 
         ipcMain.on("version_request", () => {
             mainWindow.webContents.send("version_info", electron.app.getVersion())

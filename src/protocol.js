@@ -384,6 +384,11 @@ ipcRenderer.on("notification_image_saved", (_, map, image) => {
     registerNotification(map, notificationData, notification)
 });
 
+ipcRenderer.on("system_demand_resume", () => {
+    console.log("System woke up from resume, trying reconnect...")
+    Protocol.retryConnection()
+})
+
 function sendSmsNotification(map) {
     const address = map.address
     const message = map.message

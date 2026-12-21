@@ -25,6 +25,80 @@ String.format = function () {
     return s;
 }
 
+function initPushReceiver() {
+    if(isListenerRegistered || global.listenerSocket != null) return
+    const auth = getAuth();
+
+    auth.currentUser.getIdToken(true).then(function (idToken) {
+        let uri = String.format(BackendConst.API_ROUTE_SCHEMA, BackendConst.API_DOMAIN_WS,
+            global.globalOption.printDebugLog ? BackendConst.API_DEBUG_ROUTE : BackendConst.API_PUBLIC_ROUTE, BackendConst.SERVICE_TYPE_PUSH_TRANSFER)
+
+        let header = {}
+        header[BackendConst.KEY_UID] = getShaHash(global.globalOption.pairingKey)
+        header['Authorization'] = 'Bearer ' + idToken
+        header['Content-Type'] = BackendConst.contentType
+
+        global.listenerSocket = new WebSocket(uri, {
+            headers: header
+        })
+
+        global.listenerSocket.addEventListener('open', _ => {
+            console.log("Push receiver service trying to open...")
+        })
+
+        global.listenerSocket.addEventListener('message', event => {
+            const data = Buffer.from(event.data).toString('utf-8');
+
+            if (data.startsWith(BackendConst.STATUS_PUSH_CONNECTED)) {
+                if (!global.isListenerRegistered) {
+                    global.isListenerRegistered = true;
+                    global.isListenerReconnect = false
+                    console.log("Push receiver service started via:", global.globalOption.pairingKey);
+                }
+                return;
+            }
+
+            if (global.isListenerRegistered && global.globalOption.enabled) {
+                try {
+                    const parsedData = JSON.parse(data);
+                    onMessageReceived(parsedData);
+                } catch (err) {
+                    console.error("Received wrong json: ", data, err);
+                }
+            }
+        });
+
+        global.listenerSocket.addEventListener('close', _ => {
+            global.isListenerRegistered = false
+            console.log("Push receiver service closed. trying reconnect...")
+            retryConnection()
+        })
+
+        global.listenerSocket.addEventListener('error', error => {
+            global.isListenerRegistered = false
+            if (global.globalOption.printDebugLog) {
+                console.log('receiver error: ', error)
+            }
+
+            console.log("Push receiver service closed with error. trying reconnect...")
+            retryConnection()
+        });
+    })
+}
+
+function retryConnection() {
+    if(!global.isListenerRegistered && !global.isListenerReconnect) {
+        global.listenerSocket.removeAllListeners()
+        global.listenerSocket = null;
+        global.isListenerReconnect = true
+
+        setTimeout(async () => {
+            initPushReceiver()
+            global.isListenerRegistered = false
+        }, 3000)
+    }
+}
+
 function initialize(option, action) {
     global.globalOption = option
     global.isFindingDeviceToPair = false;
@@ -34,80 +108,6 @@ function initialize(option, action) {
     global.store = new Store()
     global.thisDeviceType = getThisDeviceType()
     Listener.init()
-
-    function initPushReceiver() {
-        if(isListenerRegistered || global.listenerSocket != null) return
-        const auth = getAuth();
-
-        auth.currentUser.getIdToken(true).then(function (idToken) {
-            let uri = String.format(BackendConst.API_ROUTE_SCHEMA, BackendConst.API_DOMAIN_WS,
-                global.globalOption.printDebugLog ? BackendConst.API_DEBUG_ROUTE : BackendConst.API_PUBLIC_ROUTE, BackendConst.SERVICE_TYPE_PUSH_TRANSFER)
-
-            let header = {}
-            header[BackendConst.KEY_UID] = getShaHash(global.globalOption.pairingKey)
-            header['Authorization'] = 'Bearer ' + idToken
-            header['Content-Type'] = BackendConst.contentType
-
-            global.listenerSocket = new WebSocket(uri, {
-                headers: header
-            })
-
-            global.listenerSocket.addEventListener('open', _ => {
-                console.log("Push receiver service trying to open...")
-            })
-
-            global.listenerSocket.addEventListener('message', event => {
-                const data = Buffer.from(event.data).toString('utf-8');
-
-                if (data.startsWith(BackendConst.STATUS_PUSH_CONNECTED)) {
-                    if (!global.isListenerRegistered) {
-                        global.isListenerRegistered = true;
-                        global.isListenerReconnect = false
-                        console.log("Push receiver service started via:", global.globalOption.pairingKey);
-                    }
-                    return;
-                }
-
-                if (global.isListenerRegistered && global.globalOption.enabled) {
-                    try {
-                        const parsedData = JSON.parse(data);
-                        onMessageReceived(parsedData);
-                    } catch (err) {
-                        console.error("Received wrong json: ", data, err);
-                    }
-                }
-            });
-
-            global.listenerSocket.addEventListener('close', _ => {
-                global.isListenerRegistered = false
-                console.log("Push receiver service closed. trying reconnect...")
-                retryConnection()
-            })
-
-            global.listenerSocket.addEventListener('error', error => {
-                global.isListenerRegistered = false
-                if (global.globalOption.printDebugLog) {
-                    console.log('receiver error: ', error)
-                }
-
-                console.log("Push receiver service closed with error. trying reconnect...")
-                retryConnection()
-            });
-        })
-    }
-
-    function retryConnection() {
-        if(!global.isListenerRegistered && !global.isListenerReconnect) {
-            global.listenerSocket.removeAllListeners()
-            global.listenerSocket = null;
-            global.isListenerReconnect = true
-
-            setTimeout(async () => {
-                initPushReceiver()
-                global.isListenerRegistered = false
-            }, 3000)
-        }
-    }
 
     if (global.globalOption.printDebugLog) console.log('Starting service and registering a client')
     if (!global.isListenerRegistered) {
@@ -124,5 +124,5 @@ function getShaHash(input) {
 
 // noinspection JSUnusedGlobalSymbols
 module.exports = {
-    initialize, setConnectionOption
+    initialize, setConnectionOption, retryConnection
 };
