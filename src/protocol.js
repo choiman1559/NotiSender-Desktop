@@ -250,7 +250,7 @@ class Actions extends PairAction {
                 break;
 
             case "send|dismiss":
-                if(store.get("useRemoteDismiss", true)
+                if(!store.get("useRemoteDismiss", true)
                     || map[NotificationApiConst.KEY_NOTIFICATION_API] === undefined) {
                     return;
                 }
