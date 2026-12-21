@@ -1,7 +1,7 @@
 {
   "name": "noti_sender",
   "productName": "NotiSender",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "description": "",
   "main": "./src/main.js",
   "scripts": {
@@ -31,7 +31,7 @@
     "mdl-selectfield": "^1.0.4",
     "node-machine-id": "^1.1.12",
     "node-notifier": "^10.0.1",
-    "open": "^8.4.0",
+    "open": "^11.0.4",
     "syncprotocol": "file:syncprotocol_lib",
     "ws": "^8.23.1"
   },

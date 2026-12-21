@@ -7,6 +7,7 @@ const Store = require('electron-store');
 
 const ipcRenderer = require("electron").ipcRenderer;
 const path = require("path");
+const open = require("open")
 const battery = require("battery");
 const {machineIdSync} = require('node-machine-id');
 const EventEmitter = require("events");
