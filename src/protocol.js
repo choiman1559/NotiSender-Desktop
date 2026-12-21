@@ -13,7 +13,6 @@ const EventEmitter = require("events");
 const {setConnectionOption} = require("syncprotocol");
 const keySender = require('./lib/key-sender')
 const ChildProcess = require('child_process')
-const clipboard = require('electron').clipboard;
 const { getStorage, ref, getDownloadURL } = require("firebase/storage");
 const firebaseConfig = require("./credential/firebase-config.json");
 const firebaseCredential = require("./credential/service-account.json");
@@ -84,7 +83,7 @@ class Actions extends PairAction {
                     break;
 
                 case "Copy text to clipboard":
-                    clipboard.writeText(actionArgs[0])
+                    ipcRenderer.send("clipboard_write", {text:actionArgs[0]});
                     break;
 
                 case "Open link in Browser":

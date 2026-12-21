@@ -5,6 +5,7 @@ const Tray = electron.Tray
 const Menu = electron.Menu
 const ipcMain = electron.ipcMain
 const dialog = electron.dialog
+const clipboard = electron.clipboard;
 
 const path = require('path')
 const url = require('url')
@@ -45,7 +46,8 @@ function createWindow() {
             nodeIntegration: true,
             contextIsolation: false,
             enableRemoteModule: true,
-            nativeWindowOpen: true
+            nativeWindowOpen: true,
+            sandbox: false,
         }
     });
 
@@ -183,6 +185,10 @@ if (!gotTheLock) {
 
         ipcMain.on("show_window", (_, map) => {
             mainWindow.show()
+        })
+
+        ipcMain.on("clipboard_write", (_, map) => {
+            clipboard.writeText(map.text).then(_ => {})
         })
 
         ipcMain.on("file_select_dialog", () => {
