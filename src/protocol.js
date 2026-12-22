@@ -387,7 +387,7 @@ ipcRenderer.on("notification_image_saved", (_, map, image) => {
 
 ipcRenderer.on("system_demand_resume", () => {
     console.log("System woke up from resume, trying reconnect...")
-    Protocol.retryConnection()
+    Protocol.resumeConnection()
 })
 
 function sendSmsNotification(map) {

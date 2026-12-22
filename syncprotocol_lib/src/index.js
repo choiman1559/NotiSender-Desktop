@@ -99,6 +99,11 @@ function retryConnection() {
     }
 }
 
+function resumeConnection() {
+    global.isListenerRegistered = false
+    retryConnection()
+}
+
 function initialize(option, action) {
     global.globalOption = option
     global.isFindingDeviceToPair = false;
@@ -124,5 +129,5 @@ function getShaHash(input) {
 
 // noinspection JSUnusedGlobalSymbols
 module.exports = {
-    initialize, setConnectionOption, retryConnection
+    initialize, setConnectionOption, resumeConnection
 };
